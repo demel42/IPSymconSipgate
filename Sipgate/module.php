@@ -241,6 +241,11 @@ class Sipgate extends IPSModule
             'expanded' => false,
             'items'    => [
                 $this->GetInstallVarProfilesFormItem(),
+                [
+                    'type'    => 'Button',
+                    'caption' => 'Clear token',
+                    'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "ClearToken", "");',
+                ],
             ]
         ];
 
@@ -459,6 +464,7 @@ class Sipgate extends IPSModule
             if ($jdata == false) {
                 $this->SendDebug(__FUNCTION__, 'got no access_token', 0);
                 $this->SetBuffer('ApiAccessToken', '');
+                $this->MaintainStatus(self::$IS_NOLOGIN);
                 return false;
             }
             $access_token = $jdata['access_token'];
@@ -485,6 +491,7 @@ class Sipgate extends IPSModule
         if ($jdata == false) {
             $this->SendDebug(__FUNCTION__, 'got no token', 0);
             $this->SetBuffer('ApiAccessToken', '');
+            $this->MaintainStatus(self::$IS_NOLOGIN);
             return false;
         }
         $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
@@ -493,6 +500,13 @@ class Sipgate extends IPSModule
         $refresh_token = $jdata['refresh_token'];
         $this->GetApiAccessToken($access_token, $expiration);
         return $refresh_token;
+    }
+
+    private function ClearToken()
+    {
+        $this->WriteAttributeString('ApiRefreshToken', '');
+        $this->SetBuffer('ApiAccessToken', '');
+        $this->MaintainStatus(self::$IS_NOLOGIN);
     }
 
     private function SetUpdateInterval()
@@ -514,6 +528,9 @@ class Sipgate extends IPSModule
                 break;
             case 'TestAccount':
                 $this->TestAccount();
+                break;
+            case 'ClearToken':
+                $this->ClearToken();
                 break;
             case 'TestSMS':
                 $this->TestSMS($value);

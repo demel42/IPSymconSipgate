@@ -107,6 +107,9 @@ API-Dokumentation: https://api.sipgate.com/v2/doc bzw. https://developer.sipgate
 
 ## 7. Versions-Historie
 
+- 2.13.1 @ 19.11.2026 15:07
+  - Neu: Funktion "Token löschen" sowie fehlertolerantere Handhabung der Token
+
 - 2.13 @ 12.11.2026 14:34
   - Neu: Option zur Umstellung auf die NEO-API
 

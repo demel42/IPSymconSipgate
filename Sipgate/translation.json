@@ -33,6 +33,9 @@
 			"__function__": "UpdateData",
 			"Update data": "Aktualisiere Daten",
 
+			"__function__": "ClearToken",
+			"Clear token": "Token löschen",
+
 			"__function__": "TestAccount",
 			"Test account": "Zugangsdaten überprüfen",
 			"invalid account-data": "ungültige Zugangsdaten",
