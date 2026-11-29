@@ -40,6 +40,7 @@ trait SipgateLocalLib
             case self::$IS_UNAUTHORIZED:
             case self::$IS_SERVERERROR:
             case self::$IS_HTTPERROR:
+            case self::$IS_NODATA:
             case self::$IS_INVALIDDATA:
                 $class = self::$STATUS_RETRYABLE;
                 break;

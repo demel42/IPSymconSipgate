@@ -84,9 +84,11 @@
 			"Show current Forwardings": "aktuelle Umleitungen anzeigen",
 			"current forwardings": "aktuelle Umleitungen",
 			"phoneline": "Anschluss",
+			"Forwardings are not available with API version Neo": "Umleitungen sind mit der API-Version Neo nicht verfügbar",
 
 			"__function__": "TestForwarding",
 			"Test Forwarding": "Umleitung einrichten",
+			"missing destination": "Ziel fehlt",
 			"timeout": "Wartezeit",
 			"active": "aktiv",
 

@@ -342,18 +342,29 @@ class Sipgate extends IPSModule
 
     protected function ProcessOAuthData()
     {
-        if (!isset($_GET['code'])) {
+        $code = $_GET['code'] ?? '';
+        if ($code == '') {
             $this->SendDebug(__FUNCTION__, 'code missing, _GET=' . print_r($_GET, true), 0);
             $this->WriteAttributeString('ApiRefreshToken', '');
             $this->SetBuffer('ApiAccessToken', '');
             $this->MaintainStatus(self::$IS_NOLOGIN);
             return;
         }
-        $refresh_token = $this->GetApiRefreshToken($_GET['code']);
+        $refresh_token = $this->GetApiRefreshToken($code);
+        if ($refresh_token === false) {
+            // Status (IS_NOLOGIN) wurde bereits in GetApiRefreshToken() gesetzt
+            $this->SendDebug(__FUNCTION__, 'got no refresh_token', 0);
+            $this->WriteAttributeString('ApiRefreshToken', '');
+            return;
+        }
         $this->SendDebug(__FUNCTION__, 'refresh_token=' . $refresh_token, 0);
         $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
         if ($this->GetStatus() == self::$IS_NOLOGIN) {
             $this->MaintainStatus(IS_ACTIVE);
+            $module_disable = $this->ReadPropertyBoolean('module_disable');
+            if ($module_disable == false) {
+                $this->SetUpdateInterval();
+            }
         }
     }
 
@@ -400,8 +411,6 @@ class Sipgate extends IPSModule
             if ($httpcode == 401) {
                 $statuscode = self::$IS_UNAUTHORIZED;
                 $err = 'got http-code ' . $httpcode . ' (unauthorized)';
-            } elseif ($httpcode == 409) {
-                $data = $cdata;
             } elseif ($httpcode >= 500 && $httpcode <= 599) {
                 $statuscode = self::$IS_SERVERERROR;
                 $err = 'got http-code ' . $httpcode . ' (server error)';
@@ -413,15 +422,13 @@ class Sipgate extends IPSModule
             $statuscode = self::$IS_NODATA;
             $err = 'no data';
         } else {
-            $jdata = json_decode($cdata, true);
-            if ($jdata == '') {
+            $jdata = @json_decode((string) $cdata, true);
+            if ($jdata == false) {
                 $statuscode = self::$IS_INVALIDDATA;
                 $err = 'malformed response';
-            } else {
-                if (!isset($jdata['refresh_token'])) {
-                    $statuscode = self::$IS_INVALIDDATA;
-                    $err = 'malformed response';
-                }
+            } elseif (isset($jdata['refresh_token']) == false || isset($jdata['access_token']) == false) {
+                $statuscode = self::$IS_INVALIDDATA;
+                $err = 'malformed response';
             }
         }
         if ($statuscode) {
@@ -437,9 +444,12 @@ class Sipgate extends IPSModule
         if ($access_token == '' && $expiration == 0) {
             $data = $this->GetBuffer('ApiAccessToken');
             if ($data != '') {
-                $jtoken = json_decode($data, true);
-                $access_token = isset($jtoken['access_token']) ? $jtoken['access_token'] : '';
-                $expiration = isset($jtoken['expiration']) ? $jtoken['expiration'] : 0;
+                $jtoken = @json_decode((string) $data, true);
+                if ($jtoken == false) {
+                    $jtoken = [];
+                }
+                $access_token = $jtoken['access_token'] ?? '';
+                $expiration = $jtoken['expiration'] ?? 0;
                 if ($expiration < time()) {
                     $this->SendDebug(__FUNCTION__, 'access_token expired', 0);
                     $access_token = '';
@@ -462,13 +472,14 @@ class Sipgate extends IPSModule
             }
             $jdata = $this->Call4ApiAccessToken(['refresh_token' => $refresh_token]);
             if ($jdata == false) {
+                // Status wurde bereits in Call4ApiAccessToken() gesetzt (wiederholbarer Fehler),
+                // das Refresh-Token bleibt erhalten => kein IS_NOLOGIN
                 $this->SendDebug(__FUNCTION__, 'got no access_token', 0);
                 $this->SetBuffer('ApiAccessToken', '');
-                $this->MaintainStatus(self::$IS_NOLOGIN);
                 return false;
             }
             $access_token = $jdata['access_token'];
-            $expiration = time() + $jdata['expires_in'];
+            $expiration = time() + (int) ($jdata['expires_in'] ?? 0);
             if (isset($jdata['refresh_token'])) {
                 $refresh_token = $jdata['refresh_token'];
                 $this->SendDebug(__FUNCTION__, 'new refresh_token=' . $refresh_token, 0);
@@ -496,7 +507,7 @@ class Sipgate extends IPSModule
         }
         $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
         $access_token = $jdata['access_token'];
-        $expiration = time() + $jdata['expires_in'];
+        $expiration = time() + (int) ($jdata['expires_in'] ?? 0);
         $refresh_token = $jdata['refresh_token'];
         $this->GetApiAccessToken($access_token, $expiration);
         return $refresh_token;
@@ -573,8 +584,12 @@ class Sipgate extends IPSModule
             return;
         }
 
-        $jdata = json_decode($cdata, true);
+        $jdata = @json_decode((string) $cdata, true);
         $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+        if ($jdata == false || isset($jdata['amount']) == false) {
+            $this->SendDebug(__FUNCTION__, 'invalid balance-data', 0);
+            return;
+        }
 
         $amount = floatval($jdata['amount']) / 10000;
 
@@ -585,76 +600,61 @@ class Sipgate extends IPSModule
         $this->SetUpdateInterval();
     }
 
+    // API-Abfrage für die Test-/Anzeigefunktionen
+    // liefert die dekodierten Daten oder false (die Fehlermeldung wurde dann bereits angezeigt)
+    private function GetApiDataForPopup(string $endpoint, string $errtext)
+    {
+        $cdata = $this->do_ApiCall($endpoint, '', true, 'GET');
+        if ($this->GetStatus() != IS_ACTIVE) {
+            $msg = $this->Translate($this->GetStatusText()) . PHP_EOL;
+            $this->PopupMessage($msg);
+            return false;
+        }
+        $jdata = @json_decode((string) $cdata, true);
+        $this->SendDebug(__FUNCTION__, 'endpoint=' . $endpoint . ', jdata=' . print_r($jdata, true), 0);
+        if (is_array($jdata) == false) {
+            $msg = $this->Translate($errtext);
+            $this->PopupMessage($msg);
+            return false;
+        }
+        return $jdata;
+    }
+
     private function TestAccount()
     {
-        $cdata = $this->do_ApiCall('/account', '', true, 'GET');
-        if ($this->GetStatus() != IS_ACTIVE) {
-            $msg = $this->Translate($this->GetStatusText()) . PHP_EOL;
-            $this->PopupMessage($msg);
+        $jdata = $this->GetApiDataForPopup('/account', 'invalid account-data');
+        if ($jdata === false) {
             return;
         }
-        if ($cdata == '') {
-            $msg = $this->Translate('invalid account-data');
-            $this->PopupMessage($msg);
+        $company = $this->GetArrayElem($jdata, 'company', '');
+
+        $jdata = $this->GetApiDataForPopup('/balance', 'invalid balance-data');
+        if ($jdata === false) {
             return;
         }
-        $jdata = json_decode($cdata, true);
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+        $amount = floatval($this->GetArrayElem($jdata, 'amount', 0)) / 10000;
+        $currency = $this->GetArrayElem($jdata, 'currency', '');
 
-        $company = $jdata['company'];
-
-        $cdata = $this->do_ApiCall('/balance', '', true, 'GET');
-        if ($cdata == '') {
-            $msg = $this->Translate('invalid balance-data');
-            $this->PopupMessage($msg);
+        $jdata = $this->GetApiDataForPopup('/authorization/userinfo', 'invalid account-data');
+        if ($jdata === false) {
             return;
         }
-        if ($this->GetStatus() != IS_ACTIVE) {
-            $msg = $this->Translate($this->GetStatusText()) . PHP_EOL;
-            $this->PopupMessage($msg);
+        $userid = $this->GetArrayElem($jdata, 'userId', '');
+        $masterSipId = $this->GetArrayElem($jdata, 'masterSipId', '');
+
+        $jdata = $this->GetApiDataForPopup('/users', 'invalid account-data');
+        if ($jdata === false) {
             return;
         }
-        $jdata = json_decode($cdata, true);
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
-
-        $amount = floatval($jdata['amount']) / 10000;
-        $currency = $jdata['currency'];
-
-        $cdata = $this->do_ApiCall('/authorization/userinfo', '', true, 'GET');
-        if ($this->GetStatus() != IS_ACTIVE) {
-            $msg = $this->Translate($this->GetStatusText()) . PHP_EOL;
-            $this->PopupMessage($msg);
-            return;
-        }
-        $jdata = json_decode($cdata, true);
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
-
-        $userid = $jdata['userId'];
-        $masterSipId = $jdata['masterSipId'];
-
-        $cdata = $this->do_ApiCall('/users', '', true, 'GET');
-        if ($this->GetStatus() != IS_ACTIVE) {
-            $msg = $this->Translate($this->GetStatusText()) . PHP_EOL;
-            $this->PopupMessage($msg);
-            return;
-        }
-        $jdata = json_decode($cdata, true);
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
-
-        $items = $jdata['items'];
-        if (is_array($items) && count($items) > 0) {
-            $item = $items[0];
-            $firstname = $item['firstname'];
-            $lastname = $item['lastname'];
-        } else {
-            $firstname = '';
-            $lastname = '';
-        }
+        $items = (array) $this->GetArrayElem($jdata, 'items', []);
+        $item = (array) ($items[0] ?? []);
+        $firstname = $this->GetArrayElem($item, 'firstname', '');
+        $lastname = $this->GetArrayElem($item, 'lastname', '');
 
         $msg = $this->Translate('valid account-data') . PHP_EOL;
 
         if ($company != '') {
-            $msg = '  ' . $this->Translate('company') . '=' . $company . PHP_EOL;
+            $msg .= '  ' . $this->Translate('company') . '=' . $company . PHP_EOL;
         }
 
         $msg .= '  ' . $this->Translate('credit') . '=' . sprintf('%.02f', $amount) . ' ' . $currency . PHP_EOL;
@@ -670,64 +670,50 @@ class Sipgate extends IPSModule
         } else {
             $endpoint = '/channels';
         }
-        $cdata = $this->do_ApiCall($endpoint, '', true, 'GET');
-        if ($this->GetStatus() != IS_ACTIVE) {
-            $msg = $this->Translate($this->GetStatusText()) . PHP_EOL;
-            $this->PopupMessage($msg);
+        $jdata = $this->GetApiDataForPopup($endpoint, 'invalid account-data');
+        if ($jdata === false) {
             return;
         }
-        $jdata = json_decode($cdata, true);
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
 
         $msg .= PHP_EOL;
         $msg .= $this->Translate('phonelines') . PHP_EOL;
-        if (is_array($jdata['items'])) {
-            foreach ($jdata['items'] as $item) {
-                $this->SendDebug(__FUNCTION__, 'item=' . print_r($item, true), 0);
-                $msg .= '  ';
-                $id = $item['id'];
-                $msg .= $this->Translate('phone-id') . '=' . $id;
-                $msg .= ', ';
-                if ($api_version == self::$API_VERSION_CLASSIC) {
-                    $alias = $item['alias'];
-                    $msg .= $this->Translate('alias') . '=' . $alias;
-                } else {
-                    $name = $item['name'];
-                    $msg .= $this->Translate('name') . '=' . $name;
-                }
-                $msg .= PHP_EOL;
+        $items = (array) $this->GetArrayElem($jdata, 'items', []);
+        foreach ($items as $item) {
+            $this->SendDebug(__FUNCTION__, 'item=' . print_r($item, true), 0);
+            $item = (array) $item;
+            $msg .= '  ';
+            $msg .= $this->Translate('phone-id') . '=' . $this->GetArrayElem($item, 'id', '');
+            $msg .= ', ';
+            if ($api_version == self::$API_VERSION_CLASSIC) {
+                $msg .= $this->Translate('alias') . '=' . $this->GetArrayElem($item, 'alias', '');
+            } else {
+                $msg .= $this->Translate('name') . '=' . $this->GetArrayElem($item, 'name', '');
             }
+            $msg .= PHP_EOL;
         }
 
-        $cdata = $this->do_ApiCall('/w0/devices', '', true, 'GET');
-        if ($this->GetStatus() != IS_ACTIVE) {
-            $msg = $this->Translate($this->GetStatusText()) . PHP_EOL;
-            $this->PopupMessage($msg);
+        $jdata = $this->GetApiDataForPopup('/w0/devices', 'invalid account-data');
+        if ($jdata === false) {
             return;
         }
-        $jdata = json_decode($cdata, true);
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
 
         $msg .= PHP_EOL;
         $msg .= $this->Translate('devices') . PHP_EOL;
-        if (is_array($jdata['items'])) {
-            foreach ($jdata['items'] as $item) {
-                $this->SendDebug(__FUNCTION__, 'item=' . print_r($item, true), 0);
-                $id = $item['id'];
-                $alias = $item['alias'];
-
-                $msg .= '  ';
-                $msg .= $this->Translate('device-id') . '=' . $id;
-                $msg .= ', ';
-                $msg .= $this->Translate('alias') . '=' . $alias;
-                $msg .= PHP_EOL;
-            }
+        $items = (array) $this->GetArrayElem($jdata, 'items', []);
+        foreach ($items as $item) {
+            $this->SendDebug(__FUNCTION__, 'item=' . print_r($item, true), 0);
+            $item = (array) $item;
+            $msg .= '  ';
+            $msg .= $this->Translate('device-id') . '=' . $this->GetArrayElem($item, 'id', '');
+            $msg .= ', ';
+            $msg .= $this->Translate('alias') . '=' . $this->GetArrayElem($item, 'alias', '');
+            $msg .= PHP_EOL;
         }
 
         $this->PopupMessage($msg);
     }
 
-    public function toE164(string $telno, string $countryCode = '49'): ?string
+    private function toE164(string $telno, string $countryCode = '49'): string|false
     {
         $telno = trim($telno);
         $hasPlus = str_starts_with($telno, '+');
@@ -782,12 +768,8 @@ class Sipgate extends IPSModule
             $endpoint = '/calls';
         }
         $cdata = $this->do_ApiCall($endpoint, $postdata, true);
-        if ($cdata == '') {
-            return false;
-        }
-        $jdata = json_decode($cdata, true);
-        $status = $this->GetArrayElem($jdata, 'status', 'fail');
-        return $status == 'ok' ? true : false;
+        // Classic: 200 mit {sessionId}, Neo: 200 => jede erfolgreiche Antwort gilt als Erfolg
+        return $cdata != '' ? true : false;
     }
 
     public function SendSMS(string $telno, string $msg)
@@ -805,27 +787,30 @@ class Sipgate extends IPSModule
         $postdata = [
             'smsId'     => 's0',
             'recipient' => $telno,
-            'message'   => substr($msg, 0, 160)
+            'message'   => mb_substr($msg, 0, 160)
         ];
         $cdata = $this->do_ApiCall('/sessions/sms', $postdata, true);
         if ($cdata == '') {
             return false;
         }
-        $jdata = json_decode($cdata, true);
+        $jdata = @json_decode((string) $cdata, true);
         $status = $this->GetArrayElem($jdata, 'status', 'fail');
         return $status == 'ok' ? true : false;
     }
 
     private function TestSMS($params)
     {
-        $jparams = json_decode($params, true);
-        $telno = isset($jparams['telno']) ? $jparams['telno'] : '';
+        $jparams = @json_decode((string) $params, true);
+        if ($jparams == false) {
+            $jparams = [];
+        }
+        $telno = (string) ($jparams['telno'] ?? '');
         if ($telno == '') {
             $msg = $this->Translate('missing telno');
             $this->PopupMessage($msg);
             return;
         }
-        $msg = isset($jparams['msg']) ? $jparams['msg'] : '';
+        $msg = (string) ($jparams['msg'] ?? '');
         if ($msg == '') {
             $msg = 'Test-SMS';
         }
@@ -849,20 +834,21 @@ class Sipgate extends IPSModule
             $this->PopupMessage($msg);
             return;
         }
-        $jdata = json_decode($cdata, true);
+        $jdata = @json_decode((string) $cdata, true);
 
         $msg = $this->Translate('call-history') . ":\n";
-        $items = $jdata['items'];
+        $items = (array) $this->GetArrayElem($jdata, 'items', []);
         foreach ($items as $item) {
             $this->SendDebug(__FUNCTION__, 'item=' . print_r($item, true), 0);
+            $item = (array) $item;
 
-            $created = strtotime($this->GetArrayElem($item, 'created', ''));
+            $created = strtotime((string) $this->GetArrayElem($item, 'created', ''));
             $direction = $this->GetArrayElem($item, 'direction', '');
             $source = $this->GetArrayElem($item, 'source', '');
             $target = $this->GetArrayElem($item, 'target', '');
 
             $msg .= '  ';
-            $msg .= date('d.m. H:i', $created);
+            $msg .= $created !== false ? date('d.m. H:i', $created) : '-';
             $msg .= '  ';
             $msg .= $this->Translate('direction') . '=' . $direction;
             $msg .= ', ';
@@ -903,24 +889,25 @@ class Sipgate extends IPSModule
             $this->PopupMessage($msg);
             return;
         }
-        $jdata = json_decode($cdata, true);
+        $jdata = @json_decode((string) $cdata, true);
 
         $msg = $this->Translate('current calls') . ":\n";
-        $data = $jdata['data'];
+        $data = (array) $this->GetArrayElem($jdata, 'data', []);
         foreach ($data as $dat) {
             $this->SendDebug(__FUNCTION__, 'dat=' . print_r($dat, true), 0);
+            $dat = (array) $dat;
 
             $direction = $this->GetArrayElem($dat, 'direction', '');
-            $muted = $this->GetArrayElem($dat, 'muted', '');
-            $recording = $this->GetArrayElem($dat, 'recording', '');
-            $hold = $this->GetArrayElem($dat, 'hold', '');
+            $muted = (bool) $this->GetArrayElem($dat, 'muted', false);
+            $recording = (bool) $this->GetArrayElem($dat, 'recording', false);
+            $hold = (bool) $this->GetArrayElem($dat, 'hold', false);
 
             $msg .= '  ';
-            $msg .= $this->Translate('muted') . '=' . $muted ? 'true' : 'false';
+            $msg .= $this->Translate('muted') . '=' . $this->bool2str($muted);
             $msg .= ', ';
-            $msg .= $this->Translate('recording') . '=' . $recording ? 'true' : 'false';
+            $msg .= $this->Translate('recording') . '=' . $this->bool2str($recording);
             $msg .= ', ';
-            $msg .= $this->Translate('hold') . '=' . $hold ? 'true' : 'false';
+            $msg .= $this->Translate('hold') . '=' . $this->bool2str($hold);
 
             $participants = $this->GetArrayElem($dat, 'participants', '');
             $this->SendDebug(__FUNCTION__, 'participants=' . print_r($participants, true), 0);
@@ -1043,17 +1030,18 @@ class Sipgate extends IPSModule
             }
         }
 
-        if ($statuscode == 0) {
+        if ($statuscode == 0 && $httpcode != 204) {
             if ($body == '') {
-                $statuscode = self::$IS_INVALIDDATA;
-                $err = 'no data';
-            }
-        }
-
-        if ($statuscode == 0) {
-            if ($isJson) {
-                $jbody = @json_decode($body, true);
-                if ($jbody == '') {
+                if ($postdata != '') {
+                    // schreibender Aufruf (POST/PUT) mit 200 ohne Inhalt => erfolgreich
+                    $data = json_encode(['status' => 'ok']);
+                } else {
+                    $statuscode = self::$IS_INVALIDDATA;
+                    $err = 'no data';
+                }
+            } elseif ($isJson) {
+                $jbody = @json_decode((string) $body, true);
+                if (is_array($jbody) == false) {
                     $statuscode = self::$IS_INVALIDDATA;
                     $err = 'malformed response';
                 } else {
@@ -1076,65 +1064,75 @@ class Sipgate extends IPSModule
 
     public function GetForwardings(string $deviceId = 'p0')
     {
+        // Umleitungen gibt es in der API nur für Classic
         $api_version = $this->ReadPropertyInteger('api_version');
-        if ($api_version == self::$API_VERSION_CLASSIC) {
-            $endpoint = '/w0/phonelines';
-        } else {
-            $endpoint = '/channels';
+        if ($api_version != self::$API_VERSION_CLASSIC) {
+            $this->SendDebug(__FUNCTION__, 'forwardings are not available with API version Neo', 0);
+            return false;
         }
-        $cdata = $this->do_ApiCall($endpoint . $deviceId . '/forwardings', '', true, 'GET');
+        $cdata = $this->do_ApiCall('/w0/phonelines/' . $deviceId . '/forwardings', '', true, 'GET');
         $this->SendDebug(__FUNCTION__, 'cdata=' . print_r($cdata, true), 0);
 
-        $this->MaintainStatus(IS_ACTIVE);
         return $cdata;
     }
 
     private function ShowForwardings()
     {
+        $api_version = $this->ReadPropertyInteger('api_version');
+        if ($api_version != self::$API_VERSION_CLASSIC) {
+            $msg = $this->Translate('Forwardings are not available with API version Neo');
+            $this->PopupMessage($msg);
+            return;
+        }
         $cdata = $this->do_ApiCall('/w0/phonelines', '', true, 'GET');
-        $jdata = json_decode($cdata, true);
+        if ($cdata == '') {
+            $msg = $this->Translate($this->GetStatusText()) . PHP_EOL;
+            $this->PopupMessage($msg);
+            return;
+        }
+        $jdata = @json_decode((string) $cdata, true);
         $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
 
         $msg = $this->Translate('current forwardings') . ":\n";
 
-        if (isset($jdata['items'])) {
-            $phones = $jdata['items'];
-            foreach ($phones as $phone) {
-                $this->SendDebug(__FUNCTION__, 'phone=' . print_r($phone, true), 0);
-                $id = $phone['id'];
-                $name = $phone['name'];
+        $phones = (array) $this->GetArrayElem($jdata, 'items', []);
+        foreach ($phones as $phone) {
+            $this->SendDebug(__FUNCTION__, 'phone=' . print_r($phone, true), 0);
+            $phone = (array) $phone;
+            $id = (string) $this->GetArrayElem($phone, 'id', '');
+            if ($id == '') {
+                continue;
+            }
 
-                $msg .= '  ';
-                $msg .= $this->Translate('phoneline') . '=' . $id;
-                $msg .= ', ';
-                $msg .= $this->Translate('name') . '=' . $name;
-                $msg .= PHP_EOL;
+            $msg .= '  ';
+            $msg .= $this->Translate('phoneline') . '=' . $id;
+            $msg .= ', ';
+            $msg .= $this->Translate('alias') . '=' . $this->GetArrayElem($phone, 'alias', '');
+            $msg .= PHP_EOL;
 
-                $cdata = $this->GetForwardings($id);
-                $jdata = json_decode($cdata, true);
-                $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+            $cdata = $this->GetForwardings($id);
+            $jfwd = @json_decode((string) $cdata, true);
+            $this->SendDebug(__FUNCTION__, 'jfwd=' . print_r($jfwd, true), 0);
 
-                if (isset($jdata['items'])) {
-                    $forwards = $jdata['items'];
-                    foreach ($forwards as $forward) {
-                        $this->SendDebug(__FUNCTION__, 'forward=' . print_r($forward, true), 0);
+            $forwards = (array) $this->GetArrayElem($jfwd, 'items', []);
+            foreach ($forwards as $forward) {
+                $this->SendDebug(__FUNCTION__, 'forward=' . print_r($forward, true), 0);
+                $forward = (array) $forward;
 
-                        $alias = $this->GetArrayElem($forward, 'alias', '');
-                        $destination = $this->GetArrayElem($forward, 'destination', '');
-                        $timeout = $this->GetArrayElem($forward, 'timeout', '');
-                        $active = $this->GetArrayElem($forward, 'active', '');
+                $alias = $this->GetArrayElem($forward, 'alias', '');
+                $destination = $this->GetArrayElem($forward, 'destination', '');
+                $timeout = $this->GetArrayElem($forward, 'timeout', '');
+                $active = (bool) $this->GetArrayElem($forward, 'active', false);
 
-                        $msg .= '    ';
-                        if ($active) {
-                            $msg .= $this->Translate('destination') . '=' . $destination;
-                            $msg .= ', ';
-                            $msg .= $this->Translate('alias') . '=' . $alias;
-                            $msg .= ', ';
-                            $msg .= $this->Translate('timeout') . '=' . $timeout;
-                        }
-                        $msg .= PHP_EOL;
-                    }
+                $msg .= '    ';
+                if ($active) {
+                    $msg .= $this->Translate('destination') . '=' . $destination;
+                    $msg .= ', ';
+                    $msg .= $this->Translate('alias') . '=' . $alias;
+                    $msg .= ', ';
+                    $msg .= $this->Translate('timeout') . '=' . $timeout;
                 }
+                $msg .= PHP_EOL;
             }
         }
 
@@ -1143,11 +1141,11 @@ class Sipgate extends IPSModule
 
     public function SetForwarding(string $destination, int $timeout, bool $active, string $deviceId = 'p0')
     {
+        // Umleitungen gibt es in der API nur für Classic
         $api_version = $this->ReadPropertyInteger('api_version');
-        if ($api_version == self::$API_VERSION_CLASSIC) {
-            $endpoint = '/w0/phonelines/';
-        } else {
-            $endpoint = '/channels/';
+        if ($api_version != self::$API_VERSION_CLASSIC) {
+            $this->SendDebug(__FUNCTION__, 'forwardings are not available with API version Neo', 0);
+            return false;
         }
         $postdata = [
             'forwardings' => [
@@ -1158,26 +1156,25 @@ class Sipgate extends IPSModule
                 ]
             ]
         ];
-        $cdata = $this->do_ApiCall($endpoint . $deviceId . '/forwardings', $postdata, true, 'PUT');
-        if ($cdata == '') {
-            return false;
-        }
-        $jdata = json_decode($cdata, true);
-        $status = $this->GetArrayElem($jdata, 'status', 'fail');
-        return $status == 'ok' ? true : false;
+        $cdata = $this->do_ApiCall('/w0/phonelines/' . $deviceId . '/forwardings', $postdata, true, 'PUT');
+        // laut API-Spec 200 mit Inhalt; jede erfolgreiche Antwort (200/204) gilt als Erfolg
+        return $cdata != '' ? true : false;
     }
 
     private function TestForwarding($params)
     {
-        $jparams = json_decode($params, true);
-        $destination = isset($jparams['destination']) ? $jparams['destination'] : '';
+        $jparams = @json_decode((string) $params, true);
+        if ($jparams == false) {
+            $jparams = [];
+        }
+        $destination = (string) ($jparams['destination'] ?? '');
         if ($destination == '') {
             $msg = $this->Translate('missing destination');
             $this->PopupMessage($msg);
             return;
         }
-        $timeout = isset($jparams['timeout']) ? $jparams['timeout'] : 0;
-        $active = isset($jparams['active']) ? $jparams['active'] : false;
+        $timeout = (int) ($jparams['timeout'] ?? 0);
+        $active = (bool) ($jparams['active'] ?? false);
 
         $ok = $this->SetForwarding($destination, $timeout, $active);
         $msg = $this->Translate('result of test') . ': ' . ($ok ? $this->Translate('success') : $this->Translate('failure'));
