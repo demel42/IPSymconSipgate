@@ -1,6 +1,6 @@
 # IPSymconSipgate
 
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.2+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -28,7 +28,7 @@ Besonderheit: wird die SMS an ein Festnetzanschluss geschickt, ruft Sipgate dies
 
 ## 2. Voraussetzungen
 
- - IP-Symcon ab Version 6.0
+ - IP-Symcon ab Version 6.2
  - Sipgate Basic-Account, ggfs Freischaltung bestimmter Funktionen
 
 ## 3. Installation
@@ -45,7 +45,7 @@ als URL muss `https://github.com/demel42/IPSymconSipgate` angegeben werden.
 
 In IP-Symcon nun unterhalb des Wurzelverzeichnisses die Funktion _Instanz hinzufügen_ auswählen, als Gerät _Sipgate Basic_ auswählen.
 
-In dem Konfigurationsdialog siehe **Anmeldung bei Sipgate""
+In dem Konfigurationsdialog siehe **Anmeldung bei Sipgate**.
 
 ## 4. Funktionsreferenz
 
@@ -82,20 +82,23 @@ Nur mit API-Version _Classic_; bei _Neo_ wird _false_ zurückgegeben.
 
 | Eigenschaft            | Typ     | Standardwert | Beschreibung |
 | :--------------------- | :------ | :----------- | :----------- |
-| Aktualisiere Daten ... | integer | 24           | Aktualisierungsintervall, Angabe in Stunden |
+| Instanz deaktivieren   | boolean | false        | Instanz temporär deaktivieren |
+| API-Version            | integer | 0            | _Classic_ (0) oder _Neo_ (1), je nach Sipgate-Konto; Umleitungen gibt es nur bei _Classic_ |
+| Aktualisierungsintervall | integer | 24         | Aktualisierungsintervall, Angabe in Stunden |
 
 ### Schaltflächen
 
 | Bezeichnung             | Beschreibung |
 | :---------------------- | :----------- |
-| Aktualisieren Daten     | führt eine sofortige Aktualisierung durch |
-| Zugangsdaten überprüfen | Testet die Zugangsdaten und gibt Accout-Details aus |
+| Aktualisiere Daten      | führt eine sofortige Aktualisierung durch |
+| Zugangsdaten überprüfen | Testet die Zugangsdaten und gibt Account-Details aus |
+| bei Sipgate anmelden    | Anmeldung bei Sipgate (OAuth) |
 
 ### Variablenprofile
 
 Es werden folgende Variablenprofile angelegt:
 
-* Integer<br>
+* Float<br>
 Sipgate.Currency
 
 ## 6. Anhang

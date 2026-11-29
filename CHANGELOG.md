@@ -1,6 +1,6 @@
 # Versions-Historie
 
-- 2.13.2 @ 29.11.2026 17:28
+- 2.13.2 @ 29.11.2026 17:31
   - Fix: SMS senden und Umleitung setzen lieferten seit 2.13 immer einen Fehler (Antwort ohne Inhalt, HTTP 204)
   - Fix: ein vorübergehender Fehler beim Erneuern des Tokens führte zu „nicht angemeldet“ und stoppte die automatische Aktualisierung
   - Fix: fehlerhafter Endpunkt in _GetForwardings()_
@@ -16,6 +16,7 @@
   - Fix: robustere Auswertung der API-Antworten (fehlende Felder führen nicht mehr zu Warnungen oder Abbrüchen)
   - interne Änderungen
   - Versions-Historie aus README.md nach CHANGELOG.md verschoben
+  - README korrigiert (Eigenschaften inkl. API-Version, Variablenprofil, Mindestversion 6.2)
   - update submodule CommonStubs
     - Fix: _GetArrayElem()_ liefert den Default, wenn die Daten kein Array sind
 
