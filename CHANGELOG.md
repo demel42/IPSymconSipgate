@@ -15,10 +15,12 @@
   - Änderung: „keine Daten“ gilt jetzt als vorübergehender Fehler, die Abfrage wird beim nächsten Durchlauf wiederholt
   - Fix: robustere Auswertung der API-Antworten (fehlende Felder führen nicht mehr zu Warnungen oder Abbrüchen)
   - interne Änderungen
+    - GitHub-Action (Style-Check) entfernt
   - Versions-Historie aus README.md nach CHANGELOG.md verschoben
   - README korrigiert (Eigenschaften inkl. API-Version, Variablenprofil, Mindestversion 6.2)
   - update submodule CommonStubs
     - Fix: _GetArrayElem()_ liefert den Default, wenn die Daten kein Array sind
+    - GitHub-Action und Submodul .style entfernt
 
 - 2.13.1 @ 19.11.2026 15:07
   - Neu: Funktion "Token löschen" sowie fehlertolerantere Handhabung der Token
