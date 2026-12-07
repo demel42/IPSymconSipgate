@@ -93,6 +93,7 @@ Nur mit API-Version _Classic_; bei _Neo_ wird _false_ zurückgegeben.
 | Aktualisiere Daten      | führt eine sofortige Aktualisierung durch |
 | Zugangsdaten überprüfen | Testet die Zugangsdaten und gibt Account-Details aus |
 | bei Sipgate anmelden    | Anmeldung bei Sipgate (OAuth) |
+| Information             | u. a. _Geheimnisse im Debug anzeigen_: Token und OAuth-Code erscheinen im Debug normalerweise maskiert (`***`); hiermit für eine wählbare Dauer im Klartext |
 
 ### Variablenprofile
 

@@ -1,5 +1,13 @@
 # Versions-Historie
 
+- 2.14 @ 07.12.2026 12:32
+  - Änderung: Token und OAuth-Code werden im Debug maskiert; im Panel „Information“ lassen sie sich für eine begrenzte Zeit einblenden
+  - Fix: keine Token-Daten mehr in einer Log-Meldung bei fehlerhafter Antwort des OAuth-Servers
+  - update submodule CommonStubs
+    - MaskSecrets(), optional unmaskierte Ausgabe im Panel „Information“
+    - GetOAuthState(), CheckOAuthState(), ClearOAuthState(), UnregisterOAuth()
+    - Fix UnregisterHook()
+
 - 2.13.2 @ 29.11.2026 17:31
   - Fix: SMS senden und Umleitung setzen lieferten seit 2.13 immer einen Fehler (Antwort ohne Inhalt, HTTP 204)
   - Fix: ein vorübergehender Fehler beim Erneuern des Tokens führte zu „nicht angemeldet“ und stoppte die automatische Aktualisierung

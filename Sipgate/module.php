@@ -327,7 +327,7 @@ class Sipgate extends IPSModule
             ],
         ];
 
-        $formActions[] = $this->GetInformationFormAction();
+        $formActions[] = $this->GetInformationFormAction(true);
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;
@@ -344,7 +344,7 @@ class Sipgate extends IPSModule
     {
         $code = $_GET['code'] ?? '';
         if ($code == '') {
-            $this->SendDebug(__FUNCTION__, 'code missing, _GET=' . print_r($_GET, true), 0);
+            $this->SendDebug(__FUNCTION__, 'code missing, _GET=' . $this->MaskSecrets($_GET, [], ['code']), 0);
             $this->WriteAttributeString('ApiRefreshToken', '');
             $this->SetBuffer('ApiAccessToken', '');
             $this->MaintainStatus(self::$IS_NOLOGIN);
@@ -357,7 +357,7 @@ class Sipgate extends IPSModule
             $this->WriteAttributeString('ApiRefreshToken', '');
             return;
         }
-        $this->SendDebug(__FUNCTION__, 'refresh_token=' . $refresh_token, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskSecrets('refresh_token=' . $refresh_token, [$refresh_token]), 0);
         $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
         if ($this->GetStatus() == self::$IS_NOLOGIN) {
             $this->MaintainStatus(IS_ACTIVE);
@@ -372,7 +372,7 @@ class Sipgate extends IPSModule
     {
         $url = 'https://oauth.ipmagic.de/access_token/' . $this->oauthIdentifer;
         $this->SendDebug(__FUNCTION__, 'url=' . $url, 0);
-        $this->SendDebug(__FUNCTION__, '    content=' . print_r($content, true), 0);
+        $this->SendDebug(__FUNCTION__, '    content=' . $this->MaskSecrets($content, [], ['code']), 0);
 
         $statuscode = 0;
         $err = '';
@@ -400,12 +400,12 @@ class Sipgate extends IPSModule
             if (isset($http_response_header[0]) && preg_match('/HTTP\/[0-9\.]+\s+([0-9]*)/', $http_response_header[0], $r)) {
                 $httpcode = $r[1];
             } else {
-                $this->LogMessage('missing http_response_header, cdata=' . $cdata, KL_WARNING);
-                $this->SendDebug(__FUNCTION__, 'missing http_response_header, cdata=' . $cdata, 0);
+                $this->LogMessage('missing http_response_header (url=' . $url . ')', KL_WARNING);
+                $this->SendDebug(__FUNCTION__, 'missing http_response_header, cdata=' . $this->MaskSecrets($cdata), 0);
             }
         }
         $this->SendDebug(__FUNCTION__, ' => httpcode=' . $httpcode . ', duration=' . $duration . 's', 0);
-        $this->SendDebug(__FUNCTION__, '    cdata=' . $cdata, 0);
+        $this->SendDebug(__FUNCTION__, '    cdata=' . $this->MaskSecrets($cdata), 0);
 
         if ($httpcode != 200) {
             if ($httpcode == 401) {
@@ -455,14 +455,14 @@ class Sipgate extends IPSModule
                     $access_token = '';
                 }
                 if ($access_token != '') {
-                    $this->SendDebug(__FUNCTION__, 'access_token=' . $access_token . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
+                    $this->SendDebug(__FUNCTION__, $this->MaskSecrets('access_token=' . $access_token, [$access_token]) . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
                     return $access_token;
                 }
             } else {
                 $this->SendDebug(__FUNCTION__, 'no saved access_token', 0);
             }
             $refresh_token = $this->ReadAttributeString('ApiRefreshToken');
-            $this->SendDebug(__FUNCTION__, 'refresh_token=' . print_r($refresh_token, true), 0);
+            $this->SendDebug(__FUNCTION__, $this->MaskSecrets('refresh_token=' . $refresh_token, [$refresh_token]), 0);
             if ($refresh_token == '') {
                 $this->SendDebug(__FUNCTION__, 'has no refresh_token', 0);
                 $this->WriteAttributeString('ApiRefreshToken', '');
@@ -482,11 +482,11 @@ class Sipgate extends IPSModule
             $expiration = time() + (int) ($jdata['expires_in'] ?? 0);
             if (isset($jdata['refresh_token'])) {
                 $refresh_token = $jdata['refresh_token'];
-                $this->SendDebug(__FUNCTION__, 'new refresh_token=' . $refresh_token, 0);
+                $this->SendDebug(__FUNCTION__, 'new ' . $this->MaskSecrets('refresh_token=' . $refresh_token, [$refresh_token]), 0);
                 $this->WriteAttributeString('ApiRefreshToken', $refresh_token);
             }
         }
-        $this->SendDebug(__FUNCTION__, 'new access_token=' . $access_token . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
+        $this->SendDebug(__FUNCTION__, 'new ' . $this->MaskSecrets('access_token=' . $access_token, [$access_token]) . ', valid until ' . date('d.m.y H:i:s', $expiration), 0);
         $jtoken = [
             'access_token' => $access_token,
             'expiration'   => $expiration,
@@ -497,7 +497,7 @@ class Sipgate extends IPSModule
 
     private function GetApiRefreshToken($code)
     {
-        $this->SendDebug(__FUNCTION__, 'code=' . $code, 0);
+        $this->SendDebug(__FUNCTION__, $this->MaskSecrets('code=' . $code, [$code], ['code']), 0);
         $jdata = $this->Call4ApiAccessToken(['code' => $code]);
         if ($jdata == false) {
             $this->SendDebug(__FUNCTION__, 'got no token', 0);
@@ -505,7 +505,7 @@ class Sipgate extends IPSModule
             $this->MaintainStatus(self::$IS_NOLOGIN);
             return false;
         }
-        $this->SendDebug(__FUNCTION__, 'jdata=' . print_r($jdata, true), 0);
+        $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskSecrets($jdata), 0);
         $access_token = $jdata['access_token'];
         $expiration = time() + (int) ($jdata['expires_in'] ?? 0);
         $refresh_token = $jdata['refresh_token'];
@@ -967,7 +967,7 @@ class Sipgate extends IPSModule
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
         if ($header != '') {
-            $this->SendDebug(__FUNCTION__, '    header=' . print_r($header, true), 0);
+            $this->SendDebug(__FUNCTION__, '    header=' . $this->MaskSecrets($header), 0);
             curl_setopt($ch, CURLOPT_HTTPHEADER, $header);
         }
         if ($postdata != '') {
