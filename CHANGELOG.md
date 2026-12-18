@@ -1,5 +1,15 @@
 # Versions-Historie
 
+- 2.15 @ 18.12.2026 11:22
+  - Neu: optional Darstellungen statt Variablenprofilen (ab Symcon 9.0; Voreinstellung bei neuen Instanzen); bei Darstellungen werden keine Variablenprofile mehr angelegt, nicht mehr benutzte lassen sich im Experten-Bereich löschen
+  - Änderung: Konfigurationsformular: Panel „Protokollierung und Debug“ (Geheimnisse im Debug anzeigen), Modul-Informationen und Ressourcenverbrauch im Experten-Bereich, Version in der Kopfzeile
+  - Änderung: Variablenprofile werden erst beim Übernehmen der Konfiguration angelegt
+  - Änderung: Mindestversion Symcon 8.0
+  - update submodule CommonStubs
+    - Darstellungen statt Variablenprofilen
+    - Formular: Panel „Protokollierung und Debug“, Modul-Informationen als Dialog und auch im Debug
+    - bestehende Instanzen behalten beim Update die Variablenprofile (über `Migrate()`)
+
 - 2.14 @ 07.12.2026 12:32
   - Änderung: Token und OAuth-Code werden im Debug maskiert; im Panel „Information“ lassen sie sich für eine begrenzte Zeit einblenden
   - Fix: keine Token-Daten mehr in einer Log-Meldung bei fehlerhafter Antwort des OAuth-Servers

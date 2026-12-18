@@ -37,14 +37,14 @@ class Sipgate extends IPSModule
 
         $this->RegisterPropertyInteger('UpdateDataInterval', '24');
 
+        $this->RegisterPresentationProperty();
+
         $this->RegisterAttributeString('ApiRefreshToken', '');
 
         $this->SetBuffer('ApiAccessToken', '');
 
         $this->RegisterAttributeString('UpdateInfo', json_encode([]));
         $this->RegisterAttributeString('ModuleStats', json_encode([]));
-
-        $this->InstallVarProfiles(false);
 
         $this->RegisterTimer('UpdateData', 0, 'IPS_RequestAction(' . $this->InstanceID . ', "UpdateData", "");');
 
@@ -57,6 +57,18 @@ class Sipgate extends IPSModule
             $this->CleanupOAuth();
         }
         parent::Destroy();
+    }
+
+    public function Migrate($JSONData)
+    {
+        parent::Migrate($JSONData);
+
+        $data = $this->MigrateDecode($JSONData);
+        if ($data == false) {
+            return '';
+        }
+        $changed = $this->MigratePresentationProperty($data);
+        return $changed ? $this->MigrateEncode($data) : '';
     }
 
     public function MessageSink($tstamp, $senderID, $message, $data)
@@ -75,6 +87,11 @@ class Sipgate extends IPSModule
     public function ApplyChanges()
     {
         parent::ApplyChanges();
+
+        // Variablenprofile nur ohne Darstellungen anlegen; vorhandene bleiben erhalten
+        if ($this->UsePresentation() == false) {
+            $this->InstallVarProfiles(false);
+        }
 
         $this->MaintainReferences();
 
@@ -97,7 +114,7 @@ class Sipgate extends IPSModule
         }
 
         $vpos = 1;
-        $this->MaintainVariable('Credit', $this->Translate('credit'), VARIABLETYPE_FLOAT, 'Sipgate.Currency', $vpos++, true);
+        $this->CommonMaintainVariable('Credit', $this->Translate('credit'), VARIABLETYPE_FLOAT, 'Sipgate.Currency', $vpos++, true);
 
         $module_disable = $this->ReadPropertyBoolean('module_disable');
         if ($module_disable) {
@@ -203,6 +220,10 @@ class Sipgate extends IPSModule
             ],
         ];
 
+        $formElements[] = $this->GetPresentationFormItem();
+
+        $formElements = array_merge($formElements, $this->GetLoggingDebugFormElements(true));
+
         return $formElements;
     }
 
@@ -213,7 +234,7 @@ class Sipgate extends IPSModule
         if ($this->GetStatus() == self::$IS_UPDATEUNCOMPLETED) {
             $formActions[] = $this->GetCompleteUpdateFormAction();
 
-            $formActions[] = $this->GetInformationFormAction();
+            $formActions[] = $this->GetInformationFormItem();
             $formActions[] = $this->GetReferencesFormAction();
 
             return $formActions;
@@ -246,6 +267,7 @@ class Sipgate extends IPSModule
                     'caption' => 'Clear token',
                     'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "ClearToken", "");',
                 ],
+                $this->GetInformationFormItem(),
             ]
         ];
 
@@ -327,7 +349,6 @@ class Sipgate extends IPSModule
             ],
         ];
 
-        $formActions[] = $this->GetInformationFormAction(true);
         $formActions[] = $this->GetReferencesFormAction();
 
         return $formActions;

@@ -1,6 +1,6 @@
 # IPSymconSipgate
 
-[![IPS-Version](https://img.shields.io/badge/Symcon_Version-6.2+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
+[![IPS-Version](https://img.shields.io/badge/Symcon_Version-8.0+-red.svg)](https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/)
 ![Code](https://img.shields.io/badge/Code-PHP-blue.svg)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
@@ -28,7 +28,7 @@ Besonderheit: wird die SMS an ein Festnetzanschluss geschickt, ruft Sipgate dies
 
 ## 2. Voraussetzungen
 
- - IP-Symcon ab Version 6.2
+ - IP-Symcon ab Version 8.0
  - Sipgate Basic-Account, ggfs Freischaltung bestimmter Funktionen
 
 ## 3. Installation
@@ -85,6 +85,12 @@ Nur mit API-Version _Classic_; bei _Neo_ wird _false_ zurückgegeben.
 | Instanz deaktivieren   | boolean | false        | Instanz temporär deaktivieren |
 | API-Version            | integer | 0            | _Classic_ (0) oder _Neo_ (1), je nach Sipgate-Konto; Umleitungen gibt es nur bei _Classic_ |
 | Aktualisierungsintervall | integer | 24         | Aktualisierungsintervall, Angabe in Stunden |
+| use_presentation       | boolean | _[1]_        | Darstellungen statt Variablenprofilen verwenden (ab Symcon 9.0) _[1]_ |
+
+_[1]_: Darstellungen statt Variablenprofilen<br>
+Die Variable _Guthaben_ erhält statt des Variablenprofils `Sipgate.Currency` eine Darstellung (_Wertanzeige_ mit Suffix ` €`, zwei Nachkommastellen, Symbol; negative Werte in roter Schrift).
+Bei Darstellungen legt das Modul keine Variablenprofile an; vorhandene bleiben erhalten und lassen sich im Experten-Bereich mit „Nicht mehr benutzte Variablenprofile löschen“ entfernen (nur Profile, die keine Variable mehr verwendet; Verwendung z. B. in Skripten wird nicht geprüft).
+Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden Instanzen weiterhin Variablenprofile. Eine eigene Darstellung bzw. ein eigenes Profil an einer Variable hat Vorrang. Unter Symcon < 9.0 ist die Einstellung nicht sichtbar.
 
 ### Schaltflächen
 
@@ -93,7 +99,9 @@ Nur mit API-Version _Classic_; bei _Neo_ wird _false_ zurückgegeben.
 | Aktualisiere Daten      | führt eine sofortige Aktualisierung durch |
 | Zugangsdaten überprüfen | Testet die Zugangsdaten und gibt Account-Details aus |
 | bei Sipgate anmelden    | Anmeldung bei Sipgate (OAuth) |
-| Information             | u. a. _Geheimnisse im Debug anzeigen_: Token und OAuth-Code erscheinen im Debug normalerweise maskiert (`***`); hiermit für eine wählbare Dauer im Klartext |
+| Experten-Bereich        | Token löschen, Variablenprofile (erneut einrichten bzw. nicht mehr benutzte löschen), Modul-Informationen, Ressourcenverbrauch |
+
+Token und OAuth-Code erscheinen im Debug normalerweise maskiert (`***`). Im Panel „Protokollierung und Debug“ lassen sie sich für eine einstellbare Zeit im Klartext anzeigen.
 
 ### Variablenprofile
 
