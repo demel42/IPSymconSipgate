@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../libs/common.php';
 require_once __DIR__ . '/../libs/local.php';
 
-class Sipgate extends IPSModule
+class Sipgate extends IPSModuleStrict
 {
     use Sipgate\StubsCommonLib;
     use SipgateLocalLib;
@@ -15,7 +15,7 @@ class Sipgate extends IPSModule
 
     private $oauthIdentifer = 'sipgate';
 
-    public function __construct(string $InstanceID)
+    public function __construct(int $InstanceID)
     {
         parent::__construct($InstanceID);
 
@@ -27,7 +27,7 @@ class Sipgate extends IPSModule
         $this->CommonDestruct();
     }
 
-    public function Create()
+    public function Create(): void
     {
         parent::Create();
 
@@ -35,7 +35,7 @@ class Sipgate extends IPSModule
 
         $this->RegisterPropertyInteger('api_version', self::$API_VERSION_CLASSIC);
 
-        $this->RegisterPropertyInteger('UpdateDataInterval', '24');
+        $this->RegisterPropertyInteger('UpdateDataInterval', 24);
 
         $this->RegisterPresentationProperty();
 
@@ -51,15 +51,15 @@ class Sipgate extends IPSModule
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
     }
 
-    public function Destroy()
+    public function Destroy(): void
     {
         if (IPS_InstanceExists($this->InstanceID) == false) {
-            $this->CleanupOAuth();
+            $this->CommonCleanupOAuth();
         }
         parent::Destroy();
     }
 
-    public function Migrate($JSONData)
+    public function Migrate(string $JSONData): string
     {
         parent::Migrate($JSONData);
 
@@ -71,12 +71,12 @@ class Sipgate extends IPSModule
         return $changed ? $this->MigrateEncode($data) : '';
     }
 
-    public function MessageSink($tstamp, $senderID, $message, $data)
+    public function MessageSink(int $tstamp, int $senderID, int $message, array $data): void
     {
         parent::MessageSink($tstamp, $senderID, $message, $data);
 
         if ($message == IPS_KERNELMESSAGE && $data[0] == KR_READY) {
-            $this->RegisterOAuth($this->oauthIdentifer);
+            $this->CommonRegisterOAuth($this->oauthIdentifer);
             $module_disable = $this->ReadPropertyBoolean('module_disable');
             if ($module_disable == false) {
                 $this->SetUpdateInterval();
@@ -84,7 +84,7 @@ class Sipgate extends IPSModule
         }
     }
 
-    public function ApplyChanges()
+    public function ApplyChanges(): void
     {
         parent::ApplyChanges();
 
@@ -130,7 +130,7 @@ class Sipgate extends IPSModule
         }
 
         if (IPS_GetKernelRunlevel() == KR_READY) {
-            $this->RegisterOAuth($this->oauthIdentifer);
+            $this->CommonRegisterOAuth($this->oauthIdentifer);
         }
 
         $refresh_token = $this->ReadAttributeString('ApiRefreshToken');
@@ -143,7 +143,7 @@ class Sipgate extends IPSModule
         $this->MaintainStatus(IS_ACTIVE);
 
         if (IPS_GetKernelRunlevel() == KR_READY) {
-            $this->RegisterOAuth($this->oauthIdentifer);
+            $this->CommonRegisterOAuth($this->oauthIdentifer);
             $this->SetUpdateInterval();
         }
     }
@@ -361,7 +361,7 @@ class Sipgate extends IPSModule
         return $url;
     }
 
-    protected function ProcessOAuthData()
+    protected function ProcessOAuthData(): void
     {
         $code = $_GET['code'] ?? '';
         if ($code == '') {
@@ -534,21 +534,21 @@ class Sipgate extends IPSModule
         return $refresh_token;
     }
 
-    private function ClearToken()
+    private function ClearToken(): void
     {
         $this->WriteAttributeString('ApiRefreshToken', '');
         $this->SetBuffer('ApiAccessToken', '');
         $this->MaintainStatus(self::$IS_NOLOGIN);
     }
 
-    private function SetUpdateInterval()
+    private function SetUpdateInterval(): void
     {
         $hour = $this->ReadPropertyInteger('UpdateDataInterval');
         $msec = $hour > 0 ? $hour * 1000 * 60 * 60 : 0;
         $this->MaintainTimer('UpdateData', $msec);
     }
 
-    public function RequestAction($ident, $value)
+    public function RequestAction(string $ident, mixed $value): void
     {
         if ($this->CommonRequestAction($ident, $value)) {
             return;
@@ -585,7 +585,7 @@ class Sipgate extends IPSModule
         }
     }
 
-    private function UpdateData()
+    private function UpdateData(): void
     {
         if ($this->CheckStatus() == self::$STATUS_INVALID) {
             if ($this->GetStatus() == self::$IS_NOLOGIN) {
@@ -623,7 +623,7 @@ class Sipgate extends IPSModule
 
     // API-Abfrage für die Test-/Anzeigefunktionen
     // liefert die dekodierten Daten oder false (die Fehlermeldung wurde dann bereits angezeigt)
-    private function GetApiDataForPopup(string $endpoint, string $errtext)
+    private function GetApiDataForPopup(string $endpoint, string $errtext): false|array
     {
         $cdata = $this->do_ApiCall($endpoint, '', true, 'GET');
         if ($this->GetStatus() != IS_ACTIVE) {
@@ -641,7 +641,7 @@ class Sipgate extends IPSModule
         return $jdata;
     }
 
-    private function TestAccount()
+    private function TestAccount(): void
     {
         $jdata = $this->GetApiDataForPopup('/account', 'invalid account-data');
         if ($jdata === false) {
@@ -819,7 +819,7 @@ class Sipgate extends IPSModule
         return $status == 'ok' ? true : false;
     }
 
-    private function TestSMS($params)
+    private function TestSMS($params): void
     {
         $jparams = @json_decode((string) $params, true);
         if ($jparams == false) {
@@ -847,7 +847,7 @@ class Sipgate extends IPSModule
         return $cdata;
     }
 
-    private function ShowHistory()
+    private function ShowHistory(): void
     {
         $cdata = $this->GetHistory();
         if ($cdata == '') {
@@ -902,7 +902,7 @@ class Sipgate extends IPSModule
         return $cdata;
     }
 
-    private function ShowCallList()
+    private function ShowCallList(): void
     {
         $cdata = $this->GetCallList();
         if ($cdata == '') {
@@ -966,7 +966,7 @@ class Sipgate extends IPSModule
         return $cdata;
     }
 
-    private function do_HttpRequest($cmd_url, $header = '', $postdata = '', $isJson = true, $customrequest = '')
+    private function do_HttpRequest($cmd_url, $header = '', $postdata = '', $isJson = true, $customrequest = ''): false|string
     {
         $base_url = 'https://api.sipgate.com/v2';
 
@@ -1097,7 +1097,7 @@ class Sipgate extends IPSModule
         return $cdata;
     }
 
-    private function ShowForwardings()
+    private function ShowForwardings(): void
     {
         $api_version = $this->ReadPropertyInteger('api_version');
         if ($api_version != self::$API_VERSION_CLASSIC) {
@@ -1182,7 +1182,7 @@ class Sipgate extends IPSModule
         return $cdata != '' ? true : false;
     }
 
-    private function TestForwarding($params)
+    private function TestForwarding($params): void
     {
         $jparams = @json_decode((string) $params, true);
         if ($jparams == false) {

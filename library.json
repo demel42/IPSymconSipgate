@@ -4,9 +4,9 @@
 	"name": "Sipgate-Client",
 	"url": "https://github.com/demel42/IPSymconSipgate",
 	"compatibility": {
-		"version": "8.0"
+		"version": "8.2"
 	},
-	"version": "2.15",
-	"build": 100,
-	"date": 1797589338
+	"version": "3.0",
+	"build": 101,
+	"date": 1797769991
 }
