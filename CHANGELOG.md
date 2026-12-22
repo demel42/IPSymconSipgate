@@ -1,5 +1,9 @@
 # Versions-Historie
 
+- 3.0.1 @ 22.12.2026 11:15
+  - Fix: ein Aufruf der OAuth-Rückmeldung ohne oder mit ungültigem Code verwirft eine bestehende Anmeldung nicht mehr
+  - update submodule CommonStubs
+
 - 3.0 @ 20.12.2026 13:33
   - Änderung: Umstellung auf die Basisklasse `IPSModuleStrict`
     - die Statusvariablen sind schreibgeschützt, `SetValue()` aus eigenen Skripten ist nicht mehr möglich

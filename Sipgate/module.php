@@ -363,19 +363,18 @@ class Sipgate extends IPSModuleStrict
 
     protected function ProcessOAuthData(): void
     {
-        $code = $_GET['code'] ?? '';
+        $oldStatus = $this->GetStatus();
+
+        $code = (string) ($_GET['code'] ?? '');
         if ($code == '') {
             $this->SendDebug(__FUNCTION__, 'code missing, _GET=' . $this->MaskSecrets($_GET, [], ['code']), 0);
-            $this->WriteAttributeString('ApiRefreshToken', '');
-            $this->SetBuffer('ApiAccessToken', '');
-            $this->MaintainStatus(self::$IS_NOLOGIN);
+            $this->OAuthFailed('code missing', $oldStatus);
             return;
         }
         $refresh_token = $this->GetApiRefreshToken($code);
         if ($refresh_token === false) {
-            // Status (IS_NOLOGIN) wurde bereits in GetApiRefreshToken() gesetzt
             $this->SendDebug(__FUNCTION__, 'got no refresh_token', 0);
-            $this->WriteAttributeString('ApiRefreshToken', '');
+            $this->OAuthFailed('got no token', $oldStatus);
             return;
         }
         $this->SendDebug(__FUNCTION__, $this->MaskSecrets('refresh_token=' . $refresh_token, [$refresh_token]), 0);
@@ -386,6 +385,19 @@ class Sipgate extends IPSModuleStrict
             if ($module_disable == false) {
                 $this->SetUpdateInterval();
             }
+        }
+    }
+
+    // ein fehlgeschlagener Login (fehlender oder ungültiger Code) verwirft eine bestehende Anmeldung nicht
+    private function OAuthFailed(string $reason, int $oldStatus): void
+    {
+        if ($this->ReadAttributeString('ApiRefreshToken') == '') {
+            $this->SendDebug(__FUNCTION__, 'login via Symcon Connect failed (' . $reason . ')', 0);
+            $this->SetBuffer('ApiAccessToken', '');
+            $this->MaintainStatus(self::$IS_NOLOGIN);
+        } else {
+            $this->SendDebug(__FUNCTION__, 'login via Symcon Connect failed (' . $reason . '), keep existing login', 0);
+            $this->MaintainStatus($oldStatus);
         }
     }
 
@@ -522,8 +534,6 @@ class Sipgate extends IPSModuleStrict
         $jdata = $this->Call4ApiAccessToken(['code' => $code]);
         if ($jdata == false) {
             $this->SendDebug(__FUNCTION__, 'got no token', 0);
-            $this->SetBuffer('ApiAccessToken', '');
-            $this->MaintainStatus(self::$IS_NOLOGIN);
             return false;
         }
         $this->SendDebug(__FUNCTION__, 'jdata=' . $this->MaskSecrets($jdata), 0);
