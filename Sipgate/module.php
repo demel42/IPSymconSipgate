@@ -267,7 +267,6 @@ class Sipgate extends IPSModuleStrict
                     'caption' => 'Clear token',
                     'onClick' => 'IPS_RequestAction(' . $this->InstanceID . ', "ClearToken", "");',
                 ],
-                $this->GetInformationFormItem(),
             ]
         ];
 
@@ -427,10 +426,12 @@ class Sipgate extends IPSModuleStrict
             $this->LogMessage('file_get_contents() failed: url=' . $url . ', context=' . print_r($context, true), KL_WARNING);
             $this->SendDebug(__FUNCTION__, 'file_get_contents() failed: url=' . $url . ', context=' . print_r($context, true), 0);
         } else {
-            if (IPS_GetKernelVersion() >= 8.5) {
-                $http_response_header = http_get_last_response_headers();
+            if (PHP_VERSION_ID >= 80400) {
+                $headers = (array) http_get_last_response_headers();
+            } else {
+                $headers = $http_response_header ?? [];
             }
-            if (isset($http_response_header[0]) && preg_match('/HTTP\/[0-9\.]+\s+([0-9]*)/', $http_response_header[0], $r)) {
+            if (isset($headers[0]) && preg_match('/HTTP\/[0-9\.]+\s+([0-9]*)/', $headers[0], $r)) {
                 $httpcode = $r[1];
             } else {
                 $this->LogMessage('missing http_response_header (url=' . $url . ')', KL_WARNING);
@@ -1021,9 +1022,6 @@ class Sipgate extends IPSModuleStrict
         $cerror = $cerrno ? curl_error($ch) : '';
         $httpcode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curl_info = curl_getinfo($ch);
-        if (IPS_GetKernelVersion() < 8.5) {
-            curl_close($ch);
-        }
 
         $duration = round(microtime(true) - $time_start, 2);
         $this->SendDebug(__FUNCTION__, ' => errno=' . $cerrno . ', httpcode=' . $httpcode . ', duration=' . $duration . 's', 0);

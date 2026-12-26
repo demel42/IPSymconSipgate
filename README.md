@@ -101,7 +101,8 @@ Voreinstellung: bei einer neu angelegten Instanz Darstellungen, bei bestehenden 
 | Aktualisiere Daten      | führt eine sofortige Aktualisierung durch |
 | Zugangsdaten überprüfen | Testet die Zugangsdaten und gibt Account-Details aus |
 | bei Sipgate anmelden    | Anmeldung bei Sipgate (OAuth) |
-| Experten-Bereich        | Token löschen, Variablenprofile (erneut einrichten bzw. nicht mehr benutzte löschen), Modul-Informationen, Ressourcenverbrauch |
+| Experten-Bereich        | Token löschen, Variablenprofile (erneut einrichten bzw. nicht mehr benutzte löschen) |
+| Modul-Informationen, Ressourcenverbrauch | Panel _Protokollierung und Debug_ |
 
 Token und OAuth-Code erscheinen im Debug normalerweise maskiert (`***`). Im Panel „Protokollierung und Debug“ lassen sie sich für eine einstellbare Zeit im Klartext anzeigen.
 

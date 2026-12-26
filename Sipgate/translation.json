@@ -27,16 +27,16 @@
 
 			"__actions__": "",
 
-			"__function__": "Login",
+			"__function: Login__": "",
 			"Login at Sipgate": "bei Sipgate anmelden",
 
-			"__function__": "UpdateData",
+			"__function: UpdateData__": "",
 			"Update data": "Aktualisiere Daten",
 
-			"__function__": "ClearToken",
+			"__function: ClearToken__": "",
 			"Clear token": "Token löschen",
 
-			"__function__": "TestAccount",
+			"__function: TestAccount__": "",
 			"Test account": "Zugangsdaten überprüfen",
 			"invalid account-data": "ungültige Zugangsdaten",
 			"invalid balance-data": "ungültige Guthaben-Daten",
@@ -52,7 +52,7 @@
 			"devices": "Telefone",
 			"device-id": "Endgerät-ID",
 
-			"__function__": "TestSMS",
+			"__function: TestSMS__": "",
 			"telno": "Telefonnummer",
 			"msg": "Nachricht",
 			"Test SMS": "SMS testen",
@@ -61,7 +61,7 @@
 			"success": "Erfolg",
 			"failure": "Fehlschlag",
 
-			"__function__": "ShowHistory",
+			"__function: ShowHistory__": "",
 			"Show Call-History": "Anruf-Historie anzeigen",
 			"call-history": "Anruf-Historie",
 			"direction": "Richtung",
@@ -71,7 +71,7 @@
 			"message": "Nachricht",
 			"no history": "kein Historie anrufbar",
 
-			"__function__": "ShowCallList",
+			"__function: ShowCallList__": "",
 			"Show current Calls": "aktuelle Anrufe anzeigen",
 			"current calls": "aktuelle Anrufe",
 			"destination": "Ziel",
@@ -80,13 +80,13 @@
 			"recording": "Aufzeichnung",
 			"no current calls": "keine aktuellen Anrufe",
 
-			"__function__": "ShowForwardings",
+			"__function: ShowForwardings__": "",
 			"Show current Forwardings": "aktuelle Umleitungen anzeigen",
 			"current forwardings": "aktuelle Umleitungen",
 			"phoneline": "Anschluss",
 			"Forwardings are not available with API version Neo": "Umleitungen sind mit der API-Version Neo nicht verfügbar",
 
-			"__function__": "TestForwarding",
+			"__function: TestForwarding__": "",
 			"Test Forwarding": "Umleitung einrichten",
 			"missing destination": "Ziel fehlt",
 			"timeout": "Wartezeit",
